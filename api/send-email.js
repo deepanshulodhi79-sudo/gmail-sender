@@ -12,12 +12,12 @@ module.exports = async (req, res) => {
   }
 
   const recipients = String(to)
-    .split(/[\n,]+/)
+    .split(/\r?\n/)
     .map((email) => email.trim())
     .filter(Boolean);
 
   if (recipients.length === 0) {
-    return res.status(400).json({ success: false, error: 'At least one recipient is required.' });
+    return res.status(400).json({ success: false, error: 'Enter at least one recipient on a new line.' });
   }
 
   if (recipients.length > 20) {
@@ -27,7 +27,6 @@ module.exports = async (req, res) => {
   try {
     const transporter = nodemailer.createTransport({
       service: 'gmail',
-      pool: true,
       auth: {
         user: gmail.trim(),
         pass: appPassword.replace(/\s+/g, ''),
@@ -43,11 +42,9 @@ module.exports = async (req, res) => {
       });
     }
 
-    transporter.close();
-
     return res.status(200).json({
       success: true,
-      message: `Sent ${recipients.length} email(s) successfully!`,
+      message: `Sent ${recipients.length} email(s) successfully! Check Inbox and Spam.`,
     });
   } catch (error) {
     return res.status(500).json({ success: false, error: error.message });
