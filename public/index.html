@@ -147,8 +147,6 @@
         if (res.ok && data.success) {
           statusDiv.style.color = 'green';
           statusDiv.textContent = data.message;
-          document.getElementById('subject').value = '';
-          document.getElementById('message').value = '';
         } else {
           statusDiv.style.color = 'crimson';
           statusDiv.textContent = 'Error: ' + (data.error || 'Failed to send');
