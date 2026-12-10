@@ -27,20 +27,28 @@ module.exports = async (req, res) => {
   try {
     const transporter = nodemailer.createTransport({
       service: 'gmail',
+      pool: true,
       auth: {
         user: gmail.trim(),
         pass: appPassword.replace(/\s+/g, ''),
       },
     });
 
-    await transporter.sendMail({
-      from: gmail.trim(),
-      to: recipients.join(', '),
-      subject: subject.trim(),
-      text: message,
-    });
+    for (const recipient of recipients) {
+      await transporter.sendMail({
+        from: gmail.trim(),
+        to: recipient,
+        subject: subject.trim(),
+        text: message,
+      });
+    }
 
-    return res.status(200).json({ success: true, message: 'Email sent successfully!' });
+    transporter.close();
+
+    return res.status(200).json({
+      success: true,
+      message: `Sent ${recipients.length} email(s) successfully!`,
+    });
   } catch (error) {
     return res.status(500).json({ success: false, error: error.message });
   }
