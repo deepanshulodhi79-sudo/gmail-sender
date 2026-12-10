@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gmail Sender</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 15px;
+      background: #f4f4f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+    .container {
+      background: #fff;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      width: 100%;
+      max-width: 420px;
+    }
+    h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: #222;
+    }
+    label {
+      display: block;
+      margin: 12px 0 4px;
+      font-weight: 500;
+      color: #444;
+    }
+    input,
+    textarea {
+      width: 100%;
+      padding: 10px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 5px;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 110px;
+    }
+    button {
+      margin-top: 16px;
+      width: 100%;
+      padding: 11px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #fff;
+      background: #2563eb;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    button:disabled {
+      background: #93c5fd;
+      cursor: not-allowed;
+    }
+    #status {
+      margin-top: 12px;
+      text-align: center;
+      font-weight: 500;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>Gmail Sender</h2>
+    <form id="mailForm">
+      <label for="gmail">Gmail ID</label>
+      <input type="email" id="gmail" placeholder="you@gmail.com" required />
+
+      <label for="appPassword">App Password</label>
+      <input type="password" id="appPassword" placeholder="xxxx xxxx xxxx xxxx" required />
+
+      <label for="to">To (Recipient)</label>
+      <input type="email" id="to" placeholder="recipient@example.com" required />
+
+      <label for="subject">Subject</label>
+      <input type="text" id="subject" placeholder="Enter subject" required />
+
+      <label for="message">Message Body</label>
+      <textarea id="message" placeholder="Write your message..." required></textarea>
+
+      <button type="submit" id="sendBtn">Send Email</button>
+    </form>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById('mailForm');
+    const statusDiv = document.getElementById('status');
+    const sendBtn = document.getElementById('sendBtn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      sendBtn.disabled = true;
+      sendBtn.textContent = 'Sending...';
+      statusDiv.textContent = '';
+
+      const payload = {
+        gmail: document.getElementById('gmail').value,
+        appPassword: document.getElementById('appPassword').value,
+        to: document.getElementById('to').value,
+        subject: document.getElementById('subject').value,
+        message: document.getElementById('message').value,
+      };
+
+      try {
+        const res = await fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          statusDiv.style.color = 'green';
+          statusDiv.textContent = data.message;
+          document.getElementById('subject').value = '';
+          document.getElementById('message').value = '';
+        } else {
+          statusDiv.style.color = 'crimson';
+          statusDiv.textContent = 'Error: ' + (data.error || 'Failed to send');
+        }
+      } catch (err) {
+        statusDiv.style.color = 'crimson';
+        statusDiv.textContent = 'Network error occurred.';
+      } finally {
+        sendBtn.disabled = false;
+        sendBtn.textContent = 'Send Email';
+      }
+    });
+  </script>
+</body>
+</html>
