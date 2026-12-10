@@ -1,6 +1,7 @@
 const nodemailer = require('nodemailer');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function escapeHtml(str) {
   return String(str)
@@ -16,60 +17,94 @@ module.exports = async (req, res) => {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
   }
 
-  const { gmail, appPassword, to, subject, message } = req.body || {};
+  const { gmail, appPassword, to, subject, message, fromName } = req.body || {};
 
   if (!gmail || !appPassword || !to || !subject || !message) {
     return res.status(400).json({ success: false, error: 'All fields are required.' });
   }
 
-  const recipients = String(to)
-    .split(/\r?\n/)
-    .map((email) => email.trim())
-    .filter(Boolean);
+  const recipients = [...new Set(
+    String(to).split(/\r?\n/).map((e) => e.trim()).filter(Boolean)
+  )];
 
+  const invalid = recipients.filter((e) => !EMAIL_RE.test(e));
+  if (invalid.length) {
+    return res.status(400).json({ success: false, error: `Invalid email(s): ${invalid.join(', ')}` });
+  }
   if (recipients.length === 0) {
     return res.status(400).json({ success: false, error: 'Enter at least one recipient on a new line.' });
   }
-
   if (recipients.length > 20) {
     return res.status(400).json({ success: false, error: 'Maximum 20 recipients allowed at once.' });
   }
 
   const senderEmail = gmail.trim();
-  const displayName = senderEmail.split('@')[0];
+  const displayName = (fromName || '').trim() || senderEmail.split('@')[0];
+  const cleanSubject = subject.trim();
   const htmlBody = `<div style="font-family: Arial, sans-serif; font-size: 15px; line-height: 1.5; color: #222;">${escapeHtml(message).replace(/\r?\n/g, '<br>')}</div>`;
 
-  try {
-    const transporter = nodemailer.createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: {
-        user: senderEmail,
-        pass: appPassword.replace(/\s+/g, ''),
-      },
-    });
+  const transporter = nodemailer.createTransport({
+    host: 'smtp.gmail.com',
+    port: 465,
+    secure: true,
+    pool: true,
+    maxConnections: 1,
+    auth: {
+      user: senderEmail,
+      pass: String(appPassword).replace(/\s+/g, ''),
+    },
+  });
 
-    for (let i = 0; i < recipients.length; i++) {
-      await transporter.sendMail({
+  try {
+    // Login check pehle, taaki galat app password turant pakda jaye
+    await transporter.verify();
+  } catch (error) {
+    transporter.close();
+    return res.status(401).json({
+      success: false,
+      error: `Gmail login failed: ${error.message}. App Password aur 2-Step Verification check karein.`,
+    });
+  }
+
+  const results = [];
+
+  for (let i = 0; i < recipients.length; i++) {
+    const rcpt = recipients[i];
+    try {
+      const info = await transporter.sendMail({
         from: `"${displayName}" <${senderEmail}>`,
         replyTo: senderEmail,
-        to: recipients[i],
-        subject: subject.trim(),
+        to: rcpt,
+        subject: cleanSubject,
         text: message,
         html: htmlBody,
       });
 
-      if (i < recipients.length - 1) {
-        await sleep(500);
-      }
+      const accepted = info.accepted && info.accepted.length > 0;
+      results.push({
+        to: rcpt,
+        ok: accepted,
+        messageId: info.messageId,
+        response: info.response,
+        rejected: info.rejected,
+      });
+    } catch (error) {
+      results.push({ to: rcpt, ok: false, error: error.message });
     }
 
-    return res.status(200).json({
-      success: true,
-      message: `Sent ${recipients.length} email(s) successfully!`,
-    });
-  } catch (error) {
-    return res.status(500).json({ success: false, error: error.message });
+    if (i < recipients.length - 1) {
+      await sleep(2000); // thoda slow bhejna spam flag se bachata hai
+    }
   }
+
+  transporter.close();
+
+  const sent = results.filter((r) => r.ok).length;
+  const failed = results.length - sent;
+
+  return res.status(failed === results.length ? 500 : 200).json({
+    success: sent > 0,
+    message: `Sent ${sent} of ${results.length} email(s).${failed ? ` ${failed} failed.` : ''}`,
+    results,
+  });
 };
