@@ -84,8 +84,8 @@
       <label for="appPassword">App Password</label>
       <input type="password" id="appPassword" placeholder="xxxx xxxx xxxx xxxx" required />
 
-      <label for="to">To (Recipient)</label>
-      <input type="email" id="to" placeholder="recipient@example.com" required />
+      <label for="to">To (Up to 20 Recipients, comma separated)</label>
+      <textarea id="to" placeholder="user1@example.com, user2@example.com" required style="min-height: 68px;"></textarea>
 
       <label for="subject">Subject</label>
       <input type="text" id="subject" placeholder="Enter subject" required />
@@ -105,6 +105,25 @@
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+
+      const rawTo = document.getElementById('to').value;
+      const recipients = rawTo
+        .split(/[\n,]+/)
+        .map((email) => email.trim())
+        .filter(Boolean);
+
+      if (recipients.length === 0) {
+        statusDiv.style.color = 'crimson';
+        statusDiv.textContent = 'Error: Please enter at least one recipient email.';
+        return;
+      }
+
+      if (recipients.length > 20) {
+        statusDiv.style.color = 'crimson';
+        statusDiv.textContent = 'Error: Maximum 20 recipients allowed at once.';
+        return;
+      }
+
       sendBtn.disabled = true;
       sendBtn.textContent = 'Sending...';
       statusDiv.textContent = '';
@@ -112,7 +131,7 @@
       const payload = {
         gmail: document.getElementById('gmail').value,
         appPassword: document.getElementById('appPassword').value,
-        to: document.getElementById('to').value,
+        to: recipients.join(', '),
         subject: document.getElementById('subject').value,
         message: document.getElementById('message').value,
       };
