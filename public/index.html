@@ -84,8 +84,8 @@
       <label for="appPassword">App Password</label>
       <input type="password" id="appPassword" placeholder="xxxx xxxx xxxx xxxx" required />
 
-      <label for="to">To (Up to 20 Recipients, comma separated)</label>
-      <textarea id="to" placeholder="user1@example.com, user2@example.com" required style="min-height: 68px;"></textarea>
+      <label for="to">To (Up to 20 Recipients, one per line)</label>
+      <textarea id="to" placeholder="one@example.com&#10;two@example.com&#10;three@example.com" required style="min-height: 95px;"></textarea>
 
       <label for="subject">Subject</label>
       <input type="text" id="subject" placeholder="Enter subject" required />
@@ -108,13 +108,13 @@
 
       const rawTo = document.getElementById('to').value;
       const recipients = rawTo
-        .split(/[\n,]+/)
+        .split(/\r?\n/)
         .map((email) => email.trim())
         .filter(Boolean);
 
       if (recipients.length === 0) {
         statusDiv.style.color = 'crimson';
-        statusDiv.textContent = 'Error: Please enter at least one recipient email.';
+        statusDiv.textContent = 'Error: Please enter at least one recipient email on a new line.';
         return;
       }
 
@@ -131,7 +131,7 @@
       const payload = {
         gmail: document.getElementById('gmail').value,
         appPassword: document.getElementById('appPassword').value,
-        to: recipients.join(', '),
+        to: recipients.join('\n'),
         subject: document.getElementById('subject').value,
         message: document.getElementById('message').value,
       };
