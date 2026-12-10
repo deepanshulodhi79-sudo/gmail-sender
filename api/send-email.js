@@ -12,6 +12,10 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function personalize(text, name) {
+  return String(text).replace(/\{\{\s*name\s*\}\}/gi, name || 'there');
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method not allowed' });
@@ -23,11 +27,18 @@ module.exports = async (req, res) => {
     return res.status(400).json({ success: false, error: 'All fields are required.' });
   }
 
-  const recipients = [...new Set(
-    String(to).split(/\r?\n/).map((e) => e.trim()).filter(Boolean)
-  )];
+  // Har line: "email" ya "email, Naam"
+  const seen = new Set();
+  const recipients = [];
+  for (const line of String(to).split(/\r?\n/)) {
+    const [emailRaw, ...nameParts] = line.split(',');
+    const email = (emailRaw || '').trim();
+    if (!email || seen.has(email.toLowerCase())) continue;
+    seen.add(email.toLowerCase());
+    recipients.push({ email, name: nameParts.join(',').trim() });
+  }
 
-  const invalid = recipients.filter((e) => !EMAIL_RE.test(e));
+  const invalid = recipients.filter((r) => !EMAIL_RE.test(r.email)).map((r) => r.email);
   if (invalid.length) {
     return res.status(400).json({ success: false, error: `Invalid email(s): ${invalid.join(', ')}` });
   }
@@ -40,8 +51,6 @@ module.exports = async (req, res) => {
 
   const senderEmail = gmail.trim();
   const displayName = (fromName || '').trim() || senderEmail.split('@')[0];
-  const cleanSubject = subject.trim();
-  const htmlBody = `<div style="font-family: Arial, sans-serif; font-size: 15px; line-height: 1.5; color: #222;">${escapeHtml(message).replace(/\r?\n/g, '<br>')}</div>`;
 
   const transporter = nodemailer.createTransport({
     host: 'smtp.gmail.com',
@@ -56,7 +65,6 @@ module.exports = async (req, res) => {
   });
 
   try {
-    // Login check pehle, taaki galat app password turant pakda jaye
     await transporter.verify();
   } catch (error) {
     transporter.close();
@@ -66,34 +74,43 @@ module.exports = async (req, res) => {
     });
   }
 
+  const unsubscribeText =
+    `\n\n--\nAgar aap ye mails nahi chahte, to bas is mail ka reply karke "unsubscribe" likh dein.`;
+
   const results = [];
 
   for (let i = 0; i < recipients.length; i++) {
-    const rcpt = recipients[i];
+    const { email, name } = recipients[i];
+
+    const personalSubject = personalize(subject.trim(), name);
+    const personalText = personalize(message, name) + unsubscribeText;
+    const personalHtml = `<div style="font-family: Arial, sans-serif; font-size: 15px; line-height: 1.5; color: #222;">${escapeHtml(personalText).replace(/\r?\n/g, '<br>')}</div>`;
+
     try {
       const info = await transporter.sendMail({
         from: `"${displayName}" <${senderEmail}>`,
         replyTo: senderEmail,
-        to: rcpt,
-        subject: cleanSubject,
-        text: message,
-        html: htmlBody,
+        to: name ? `"${name.replace(/"/g, '')}" <${email}>` : email,
+        subject: personalSubject,
+        text: personalText,
+        html: personalHtml,
+        headers: {
+          'List-Unsubscribe': `<mailto:${senderEmail}?subject=unsubscribe>`,
+        },
       });
 
-      const accepted = info.accepted && info.accepted.length > 0;
       results.push({
-        to: rcpt,
-        ok: accepted,
+        to: email,
+        ok: !!(info.accepted && info.accepted.length),
         messageId: info.messageId,
-        response: info.response,
         rejected: info.rejected,
       });
     } catch (error) {
-      results.push({ to: rcpt, ok: false, error: error.message });
+      results.push({ to: email, ok: false, error: error.message });
     }
 
     if (i < recipients.length - 1) {
-      await sleep(2000); // thoda slow bhejna spam flag se bachata hai
+      await sleep(4000);
     }
   }
 
