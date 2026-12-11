@@ -74,16 +74,13 @@ module.exports = async (req, res) => {
     });
   }
 
-  const unsubscribeText =
-    `\n\n--\nAgar aap ye mails nahi chahte, to bas is mail ka reply karke "unsubscribe" likh dein.`;
-
   const results = [];
 
   for (let i = 0; i < recipients.length; i++) {
     const { email, name } = recipients[i];
 
     const personalSubject = personalize(subject.trim(), name);
-    const personalText = personalize(message, name) + unsubscribeText;
+    const personalText = personalize(message, name);
     const personalHtml = `<div style="font-family: Arial, sans-serif; font-size: 15px; line-height: 1.5; color: #222;">${escapeHtml(personalText).replace(/\r?\n/g, '<br>')}</div>`;
 
     try {
@@ -94,9 +91,6 @@ module.exports = async (req, res) => {
         subject: personalSubject,
         text: personalText,
         html: personalHtml,
-        headers: {
-          'List-Unsubscribe': `<mailto:${senderEmail}?subject=unsubscribe>`,
-        },
       });
 
       results.push({
@@ -110,7 +104,7 @@ module.exports = async (req, res) => {
     }
 
     if (i < recipients.length - 1) {
-      await sleep(4000);
+      await sleep(400);
     }
   }
 
