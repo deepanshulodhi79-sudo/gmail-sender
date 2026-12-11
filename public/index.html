@@ -23,7 +23,7 @@
       border-radius: 8px;
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
       width: 100%;
-      max-width: 420px;
+      max-width: 460px;
     }
     h2 {
       margin: 0 0 8px;
@@ -72,66 +72,78 @@
       font-weight: 500;
       word-break: break-word;
     }
+    #resultsList {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #333;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <h2>Gmail Sender</h2>
     <form id="mailForm">
+      <label for="fromName">Sender Name (Optional)</label>
+      <input type="text" id="fromName" placeholder="Your Name" />
+
       <label for="gmail">Gmail ID</label>
       <input type="email" id="gmail" placeholder="you@gmail.com" required />
 
       <label for="appPassword">App Password</label>
       <input type="password" id="appPassword" placeholder="xxxx xxxx xxxx xxxx" required />
 
-      <label for="to">To (Up to 20 Recipients, one per line)</label>
-      <textarea id="to" placeholder="one@example.com&#10;two@example.com&#10;three@example.com" required style="min-height: 95px;"></textarea>
+      <label for="to">To (Up to 20, one per line: email, Naam)</label>
+      <textarea id="to" placeholder="one@example.com, Rahul&#10;two@example.com, Priya" required style="min-height: 95px;"></textarea>
 
       <label for="subject">Subject</label>
-      <input type="text" id="subject" placeholder="Enter subject" required />
+      <input type="text" id="subject" placeholder="Hello {{name}}" required />
 
       <label for="message">Message Body</label>
-      <textarea id="message" placeholder="Write your message..." required></textarea>
+      <textarea id="message" placeholder="Hi {{name}}, write your message..." required></textarea>
 
       <button type="submit" id="sendBtn">Send Email</button>
     </form>
     <div id="status"></div>
+    <div id="resultsList"></div>
   </div>
 
   <script>
     const form = document.getElementById('mailForm');
     const statusDiv = document.getElementById('status');
+    const resultsDiv = document.getElementById('resultsList');
     const sendBtn = document.getElementById('sendBtn');
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
 
       const rawTo = document.getElementById('to').value;
-      const recipients = rawTo
+      const lines = rawTo
         .split(/\r?\n/)
-        .map((email) => email.trim())
+        .map((line) => line.trim())
         .filter(Boolean);
 
-      if (recipients.length === 0) {
+      if (lines.length === 0) {
         statusDiv.style.color = 'crimson';
-        statusDiv.textContent = 'Error: Please enter at least one recipient email on a new line.';
+        statusDiv.textContent = 'Error: Kam se kam ek recipient nayi line mein likhein.';
         return;
       }
 
-      if (recipients.length > 20) {
+      if (lines.length > 20) {
         statusDiv.style.color = 'crimson';
-        statusDiv.textContent = 'Error: Maximum 20 recipients allowed at once.';
+        statusDiv.textContent = 'Error: Ek baar mein maximum 20 recipients allowed hain.';
         return;
       }
 
       sendBtn.disabled = true;
       sendBtn.textContent = 'Sending...';
       statusDiv.textContent = '';
+      resultsDiv.innerHTML = '';
 
       const payload = {
+        fromName: document.getElementById('fromName').value,
         gmail: document.getElementById('gmail').value,
         appPassword: document.getElementById('appPassword').value,
-        to: recipients.join('\n'),
+        to: lines.join('\n'),
         subject: document.getElementById('subject').value,
         message: document.getElementById('message').value,
       };
@@ -150,6 +162,12 @@
         } else {
           statusDiv.style.color = 'crimson';
           statusDiv.textContent = 'Error: ' + (data.error || 'Failed to send');
+        }
+
+        if (Array.isArray(data.results) && data.results.length) {
+          resultsDiv.innerHTML = data.results
+            .map((r) => `<div>${r.ok ? '✅' : '❌'} ${r.to}${r.error ? ' — ' + r.error : ''}</div>`)
+            .join('');
         }
       } catch (err) {
         statusDiv.style.color = 'crimson';
